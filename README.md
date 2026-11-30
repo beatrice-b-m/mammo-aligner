@@ -87,6 +87,12 @@ constructor if you want to bypass the fallback:
 | `Alignment.from_fov(rotation, horizontal_flip, laterality, view_position, manufacturer)` | Field of View attributes |
 | `Alignment(chest_wall, superior)` | Explicit edges, e.g. `Alignment("right", "top")` |
 
+The metadata parsers behind these constructors are exported from the package
+root too (`Laterality`, `PatientOrientation`, `FovRotation`,
+`FovHorizontalFlip`, `ProjectionSide`, `Manufacturer`); each has a `coerce`
+that reads a raw metadata value, with unrecognised values giving `UNKNOWN`
+(or an empty component for `PatientOrientation`).
+
 ## Realignment
 
 `realign_image`, `realign_point`, and `realign_box` move an image or

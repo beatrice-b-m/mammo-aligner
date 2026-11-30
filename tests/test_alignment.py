@@ -392,3 +392,11 @@ def test_half_open_out_of_bounds_or_malformed_raises(box, size):
 def test_half_open_needs_size():
     with pytest.raises(ValueError):
         Alignment.reference().realign_box((0, 0, 0.5, 0.5), half_open=True)
+
+
+def test_metadata_parsers_are_exported_from_the_package_root():
+    import mammo_aligner
+
+    for name in ("Laterality", "PatientOrientation", "FovRotation", "FovHorizontalFlip", "ProjectionSide", "Manufacturer"):
+        assert name in mammo_aligner.__all__
+        assert getattr(mammo_aligner, name).coerce("garbage") is not None
