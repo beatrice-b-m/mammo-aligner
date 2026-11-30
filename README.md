@@ -21,13 +21,13 @@ Pure Python with no runtime dependencies; images are NumPy arrays.
 ## Installation
 
 ```bash
-pip install "mammo-aligner @ git+https://github.com/beatrice-b-m/mammo-aligner.git@v0.3.0"
+pip install "mammo-aligner @ git+https://github.com/beatrice-b-m/mammo-aligner.git@v0.4.0"
 ```
 
 or, with uv:
 
 ```bash
-uv add "mammo-aligner @ git+https://github.com/beatrice-b-m/mammo-aligner.git@v0.3.0"
+uv add "mammo-aligner @ git+https://github.com/beatrice-b-m/mammo-aligner.git@v0.4.0"
 ```
 
 ## Quick start
@@ -87,6 +87,12 @@ constructor if you want to bypass the fallback:
 | `Alignment.from_fov(rotation, horizontal_flip, laterality, view_position, manufacturer)` | Field of View attributes |
 | `Alignment(chest_wall, superior)` | Explicit edges, e.g. `Alignment("right", "top")` |
 
+The metadata parsers behind these constructors are exported from the package
+root too (`Laterality`, `PatientOrientation`, `FovRotation`,
+`FovHorizontalFlip`, `ProjectionSide`, `Manufacturer`); each has a `coerce`
+that reads a raw metadata value, with unrecognised values giving `UNKNOWN`
+(or an empty component for `PatientOrientation`).
+
 ## Realignment
 
 `realign_image`, `realign_point`, and `realign_box` move an image or
@@ -122,6 +128,15 @@ Proportions measure to **pixel centres**: pixel index `i` on an axis of `n`
 pixels is at `(i + 0.5) / n`. Convert with that formula so both formats agree
 after a flip.
 
+**Half-open boxes.** `realign_box(..., size=(height, width), half_open=True)`
+takes `(y_min, x_min, y_stop, x_stop)` like a NumPy slice,
+`image[y_min:y_stop, x_min:x_stop]`, in the image's continuous pixel-edge
+frame: pixel `i` spans `i` to `i + 1`, values run from 0 to `height` / `width`
+(a whole-image box is `(0, 0, height, width)`), fractions are kept, and a flip
+maps `v` to `n - v`. It requires `size` (proportions measure to pixel centres,
+not edges) and is available for boxes only; the inclusive format above stays
+the default.
+
 - `size` is always the `(height, width)` of the image the coordinates are
   currently on, so `image.shape[-2:]` works for 2D images and DBT volumes.
 - `realign_point` and `realign_box` take one point or box, or a sequence of
@@ -129,6 +144,12 @@ after a flip.
   tuple; a sequence comes back as a list of tuples. An input counts as one
   item when its first element is a number. Items of the wrong length, and
   boxes whose minimum exceeds their maximum, raise `ValueError`.
+
+`alignment.transform(target=None)` returns the `(transpose, flip_x, flip_y)`
+booleans behind these calls, applied in that order: transpose, then reverse
+columns, then reverse rows. A transpose swaps rows and columns, so the shape
+and the pixel spacing swap too. Use it to carry other per-image data (such as
+pixel spacing) along with the realignment.
 
 ### Images
 
