@@ -400,3 +400,12 @@ def test_metadata_parsers_are_exported_from_the_package_root():
     for name in ("Laterality", "PatientOrientation", "FovRotation", "FovHorizontalFlip", "ProjectionSide", "Manufacturer"):
         assert name in mammo_aligner.__all__
         assert getattr(mammo_aligner, name).coerce("garbage") is not None
+
+
+def test_from_metadata_skips_pandas_na_and_nan_to_the_next_field():
+    class NAType:  # stands in for pandas.NA, which is matched by class name
+        pass
+
+    for missing in (NAType(), float("nan"), np.float32("nan")):
+        record = {"ImageLateralityFinal": missing, "ImageLaterality": "L", "PatientOrientation": ["P", "L"]}
+        assert Alignment.from_metadata(record) == Alignment.from_orientation(["P", "L"], "L")

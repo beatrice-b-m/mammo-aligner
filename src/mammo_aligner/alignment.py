@@ -143,7 +143,9 @@ class Alignment:
 
         Uses Patient Orientation first and falls back to the Field of View
         attributes. Laterality is read from ``ImageLateralityFinal`` (EMBED),
-        then ``ImageLaterality``, then ``Laterality``. Multi-frame objects such
+        then ``ImageLaterality``, then ``Laterality``. A value counts as missing
+        if it is absent, ``None``, ``pandas.NA``, NaN, or blank text; the
+        literal ``"UNKNOWN"`` is not missing. Multi-frame objects such
         as DBT keep Patient Orientation and laterality per frame, so when the
         top-level attributes are missing they are read from the first
         shared or per-frame functional group. If no Patient Orientation exists
@@ -449,9 +451,9 @@ def _field(record: Any, *names: str) -> Any:
 
     for name in names:
         value = record.get(name) if hasattr(record, "get") else getattr(record, name, None)
-        if value is None:
+        if value is None or type(value).__name__ == "NAType":  # pandas.NA, without importing pandas
             continue
-        if isinstance(value, float) and math.isnan(value):
+        if isinstance(value, numbers.Real) and math.isnan(value):
             continue
         if isinstance(value, str) and not value.strip():
             continue
