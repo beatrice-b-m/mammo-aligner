@@ -336,3 +336,59 @@ def test_direction_cosines_to_patient_orientation(cosines, expected):
 
     parsed = PatientOrientation.from_cosines(cosines)
     assert (parsed.row, parsed.column) == expected
+
+
+# Half-open boxes ---------------------------------------------------------------
+
+
+def test_half_open_box_slices_the_same_pixels_after_realignment():
+    image = np.arange(4 * 5).reshape(4, 5)
+    box = (1, 0, 3, 4)  # image[1:3, 0:4]
+    marked = image[1:3, 0:4]
+    for source, target in itertools.product(ALL, ALL):
+        realigned = source.realign_image(image, target)
+        y0, x0, y1, x1 = source.realign_box(box, size=(4, 5), half_open=True, target=target)
+        assert sorted(realigned[int(y0) : int(y1), int(x0) : int(x1)].ravel()) == sorted(marked.ravel())
+
+
+def test_half_open_flip_is_n_minus_v_and_fractions_are_kept():
+    flip_x = Alignment(Edge.RIGHT, Edge.TOP)
+    assert flip_x.realign_box((1.25, 0.5, 3.0, 2.75), size=(4, 5), half_open=True) == (1.25, 2.25, 3.0, 4.5)
+
+
+def test_half_open_quarter_turn_swaps_axes():
+    box = Alignment(Edge.TOP, Edge.LEFT).realign_box((0.5, 1.0, 2.0, 3.5), size=(4, 6), half_open=True)
+    assert box == (1.0, 0.5, 3.5, 2.0)  # transposed only: rows and columns exchange
+
+
+def test_half_open_whole_image_box_is_valid_and_round_trips():
+    for source in ALL:
+        whole = source.realign_box((0, 0, 4, 5), size=(4, 5), half_open=True)
+        assert whole == ((0, 0, 4, 5) if source.chest_wall in HORIZONTAL else (0, 0, 5, 4))
+        aligned_size = whole[2:]
+        back = Alignment.reference().realign_box(
+            whole, size=aligned_size, half_open=True, target=source
+        )
+        assert back == (0, 0, 4, 5)
+
+
+@pytest.mark.parametrize("source", ALL)
+def test_half_open_round_trip_keeps_fractions(source):
+    box = (0.25, 1.5, 2.75, 4.0)
+    aligned = source.realign_box(box, size=(4, 5), half_open=True)
+    shape = (4, 5) if source.chest_wall in HORIZONTAL else (5, 4)
+    assert Alignment.reference().realign_box(aligned, size=shape, half_open=True, target=source) == box
+
+
+@pytest.mark.parametrize(
+    "box, size",
+    [((0, 0, 5, 5), (4, 5)), ((-0.5, 0, 2, 2), (4, 5)), ((2, 0, 1, 3), (4, 5)), ((0, 4, 2, 3), (4, 5)), ((0, 0, 1), (4, 5))],
+)
+def test_half_open_out_of_bounds_or_malformed_raises(box, size):
+    with pytest.raises(ValueError):
+        Alignment.reference().realign_box(box, size=size, half_open=True)
+
+
+def test_half_open_needs_size():
+    with pytest.raises(ValueError):
+        Alignment.reference().realign_box((0, 0, 0.5, 0.5), half_open=True)

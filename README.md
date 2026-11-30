@@ -122,6 +122,15 @@ Proportions measure to **pixel centres**: pixel index `i` on an axis of `n`
 pixels is at `(i + 0.5) / n`. Convert with that formula so both formats agree
 after a flip.
 
+**Half-open boxes.** `realign_box(..., size=(height, width), half_open=True)`
+takes `(y_min, x_min, y_stop, x_stop)` like a NumPy slice,
+`image[y_min:y_stop, x_min:x_stop]`, in the image's continuous pixel-edge
+frame: pixel `i` spans `i` to `i + 1`, values run from 0 to `height` / `width`
+(a whole-image box is `(0, 0, height, width)`), fractions are kept, and a flip
+maps `v` to `n - v`. It requires `size` (proportions measure to pixel centres,
+not edges) and is available for boxes only; the inclusive format above stays
+the default.
+
 - `size` is always the `(height, width)` of the image the coordinates are
   currently on, so `image.shape[-2:]` works for 2D images and DBT volumes.
 - `realign_point` and `realign_box` take one point or box, or a sequence of

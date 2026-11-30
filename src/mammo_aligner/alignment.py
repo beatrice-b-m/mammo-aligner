@@ -232,20 +232,34 @@ class Alignment:
         return _map_items(point, 2, "point", lambda p: extent.realign(transform, *p))
 
     def realign_box(
-        self, box: Any, *, size: Optional[Sequence[int]] = None, target: Optional["Alignment"] = None
+        self,
+        box: Any,
+        *,
+        size: Optional[Sequence[int]] = None,
+        half_open: bool = False,
+        target: Optional["Alignment"] = None,
     ) -> Union[Box, List[Box]]:
-        """Realign inclusive ``(y_min, x_min, y_max, x_max)`` boxes into ``target``.
+        """Realign ``(y_min, x_min, y_max, x_max)`` boxes into ``target``.
 
         ``box`` is one box or a sequence of them (e.g. EMBED ``ROI_coords`` or
         an ``(N, 4)`` array). One box gives a tuple back; a sequence gives a
         list of tuples. ``size`` selects pixel or proportional coordinates, as
-        in :meth:`realign_point`.
+        in :meth:`realign_point`; the box is inclusive of its maximum pixel.
+
+        With ``half_open=True`` the box is instead ``(y_min, x_min, y_stop,
+        x_stop)``, like a NumPy slice ``image[y_min:y_stop, x_min:x_stop]``,
+        in the image's continuous pixel-edge frame: pixel ``i`` spans ``i`` to
+        ``i + 1``, so values run from 0 to ``height`` / ``width`` (a box of
+        the whole image is ``(0, 0, height, width)``) and fractions are kept.
+        A flip maps ``v`` to ``n - v``. It needs ``size``, since proportions
+        are measured to pixel centres and cannot be read as pixel edges.
 
         Raises ``ValueError`` if an item is not four numbers, a value is
-        outside its format's range, or a minimum exceeds its maximum.
+        outside its format's range, a minimum exceeds its maximum (or stop),
+        or ``half_open`` is used without ``size``.
         """
 
-        transform, extent = self.transform(target), _Extent(size)
+        transform, extent = self.transform(target), _Extent(size, half_open)
 
         def realign(b: Sequence[Any]) -> Box:
             y_min, x_min, y_max, x_max = b
@@ -292,12 +306,19 @@ class Alignment:
 
 
 class _Extent:
-    """The coordinate format given by ``size``: pixel indices, or proportions if ``None``."""
+    """The coordinate format given by ``size``: pixel indices, or proportions if ``None``.
 
-    def __init__(self, size: Optional[Sequence[int]]) -> None:
+    With ``half_open`` the values are instead continuous pixel-edge positions
+    from 0 to ``size``, so the flip reference is ``n`` rather than ``n - 1``.
+    """
+
+    def __init__(self, size: Optional[Sequence[int]], half_open: bool = False) -> None:
         self.size = size
         self.pixel = size is not None
+        self.half_open = half_open
         if size is None:
+            if half_open:
+                raise ValueError("half_open boxes need size=(height, width): proportions measure to pixel centres")
             self.last_y, self.last_x = 1, 1
             return
         try:
@@ -306,13 +327,14 @@ class _Extent:
             raise ValueError(f"size must be (height, width) or None, got {size!r}") from None
         if not all(isinstance(n, numbers.Integral) and n >= 1 for n in (height, width)):
             raise ValueError(f"size must be two positive whole numbers, got {size!r}")
-        self.last_y, self.last_x = height - 1, width - 1
+        extra = 1 if half_open else 0
+        self.last_y, self.last_x = height - 1 + extra, width - 1 + extra
 
     def realign(self, transform: Tuple[bool, bool, bool], y: Any, x: Any) -> Point:
         """Check one ``(y, x)`` against this format, then apply (transpose, flip_x, flip_y)."""
 
         for value, last in ((y, self.last_y), (x, self.last_x)):
-            if not 0 <= value <= last or (self.pixel and not float(value).is_integer()):
+            if not 0 <= value <= last or (self.pixel and not self.half_open and not float(value).is_integer()):
                 raise ValueError(self._out_of_range((y, x)))
         last_y, last_x = self.last_y, self.last_x
         transpose, flip_x, flip_y = transform
@@ -325,6 +347,11 @@ class _Extent:
         return y, x
 
     def _out_of_range(self, yx: Point) -> str:
+        if self.half_open:
+            return (
+                f"half-open coordinates must be between 0 and the image size (size={tuple(self.size)!r}), "
+                f"got {yx!r}"
+            )
         if self.pixel:
             return (
                 f"pixel coordinates must be whole numbers inside the image (size={tuple(self.size)!r}), "
