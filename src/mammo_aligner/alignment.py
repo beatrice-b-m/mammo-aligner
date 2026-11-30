@@ -200,7 +200,7 @@ class Alignment:
         result has shape (..., columns, rows).
         """
 
-        transpose, flip_x, flip_y = self._transform(target)
+        transpose, flip_x, flip_y = self.transform(target)
         if transpose:
             image = image.swapaxes(-1, -2)
         if flip_x:
@@ -228,7 +228,7 @@ class Alignment:
         outside its format's range.
         """
 
-        transform, extent = self._transform(target), _Extent(size)
+        transform, extent = self.transform(target), _Extent(size)
         return _map_items(point, 2, "point", lambda p: extent.realign(transform, *p))
 
     def realign_box(
@@ -245,7 +245,7 @@ class Alignment:
         outside its format's range, or a minimum exceeds its maximum.
         """
 
-        transform, extent = self._transform(target), _Extent(size)
+        transform, extent = self.transform(target), _Extent(size)
 
         def realign(b: Sequence[Any]) -> Box:
             y_min, x_min, y_max, x_max = b
@@ -257,8 +257,16 @@ class Alignment:
 
         return _map_items(box, 4, "box", realign)
 
-    def _transform(self, target: Optional["Alignment"]) -> Tuple[bool, bool, bool]:
-        """Return (transpose, flip_x, flip_y), applied in that order, taking ``self`` to ``target``."""
+    def transform(self, target: Optional["Alignment"] = None) -> Tuple[bool, bool, bool]:
+        """Return the ``(transpose, flip_x, flip_y)`` that takes ``self`` to ``target``.
+
+        ``target`` defaults to the reference alignment. The steps apply in that
+        order: transpose first (swap rows and columns), then flip_x (reverse
+        columns), then flip_y (reverse rows), the last two on the transposed
+        array. A transpose swaps the image's rows and columns, so the shape
+        and the pixel spacing swap too. Raises ``ValueError`` if either
+        alignment is unknown.
+        """
 
         target = target or self.reference()
         for alignment in (self, target):

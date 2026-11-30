@@ -159,6 +159,18 @@ def test_quarter_turn_swaps_the_image_shape():
     assert Alignment(Edge.BOTTOM, Edge.RIGHT).realign_image(image).shape == (3, 5, 4)
 
 
+def test_transform_reports_the_steps_realign_image_applies():
+    image = np.arange(12).reshape(3, 4)
+    for source, target in itertools.product(ALL, ALL):
+        transpose, flip_x, flip_y = source.transform(target)
+        expected = image.T if transpose else image
+        expected = expected[:, ::-1] if flip_x else expected
+        expected = expected[::-1] if flip_y else expected
+        assert (source.realign_image(image, target) == expected).all()
+    assert Alignment.reference().transform() == (False, False, False)
+    assert Alignment(Edge.BOTTOM, Edge.RIGHT).transform()[0] is True
+
+
 def test_edges_must_be_on_different_axes():
     with pytest.raises(ValueError):
         Alignment(Edge.LEFT, Edge.RIGHT)

@@ -130,6 +130,12 @@ after a flip.
   item when its first element is a number. Items of the wrong length, and
   boxes whose minimum exceeds their maximum, raise `ValueError`.
 
+`alignment.transform(target=None)` returns the `(transpose, flip_x, flip_y)`
+booleans behind these calls, applied in that order: transpose, then reverse
+columns, then reverse rows. A transpose swaps rows and columns, so the shape
+and the pixel spacing swap too. Use it to carry other per-image data (such as
+pixel spacing) along with the realignment.
+
 ### Images
 
 - The last two image axes are (rows, columns), so 2D images and DBT volumes
